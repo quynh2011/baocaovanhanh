@@ -964,6 +964,7 @@ td.dn-keycol{background:#FBF7EE}
 .tnt-ght td.tnt-ghm,.tnt-ght th.tnt-ghm{border-left:2px solid #2B2618;border-right:2px solid #2B2618}.tnt-ght th.tnt-ghm{background:#1F3F6E}
 .tnt-ght tr.tnt-ght1 td{background:#EEF3F9}.tnt-ght tr.tnt-ght2 td{background:#F7FAFD}.tnt-ght tr.tnt-ght3 td{background:#fff}.tnt-ght td small{display:block}.tnt-ght tr.tnt-ghsm td{color:#9A8F74}.tnt-ght tr.tnt-ghsm td b{color:#9A8F74!important}.tnt-ghfew{font-style:normal;color:#B0623A;font-weight:700}.tnt-ghmore{display:inline-flex;gap:8px;align-items:center}.tnt-ghmore .tnt-colb{margin-left:0}.tnt-ghmore i{font-style:normal;color:#9A8F74;font-size:12px}.tnt-tip li{margin:2px 0}
 .tnt-tip .tnt-red,.tnt-tip .tnt-tg-bad{color:#FF7A6B}.tnt-tip .tnt-up2,.tnt-tip .tnt-tg-ok{color:#5FD08E}
+.tnt-tip table.tnt-hott{border-collapse:collapse;font-size:12px;margin:4px 0 8px;width:100%}.tnt-tip .tnt-hott th,.tnt-tip .tnt-hott td{padding:2px 8px;border-bottom:1px solid #3A3D44;text-align:right;white-space:nowrap}.tnt-tip .tnt-hott th:first-child,.tnt-tip .tnt-hott td:first-child{text-align:left}.tnt-hotnm{cursor:help}.tnt-hotnm:hover b{text-decoration:underline dotted}
 .tnt-tipcell{cursor:help}.tnt-tipi{color:#8EA3C0;font-size:12px}.tnt-tipcell:hover b{text-decoration:underline dotted}
 .tnt-more{margin:8px 6px 0 0;padding:5px 12px;border:1px solid #D8CDB0;border-radius:6px;background:#FFFDF6;font-weight:700;font-size:12.5px;cursor:pointer}
 .tnt-kphead{grid-column:1/-1;font-size:13px;color:#5A513E;margin-bottom:-4px}.tnt-cmpsel{display:inline-flex;gap:6px;margin-left:10px;vertical-align:middle}.tnt-cmpsel label{padding:6px 12px!important;font-size:13px!important}
@@ -1319,6 +1320,7 @@ td.dn-keycol{background:#FBF7EE}
       <div id="tntGh"></div>
       <div id="tntCap"></div>
       <div id="tntTat"><div class="tnt-h ctt-vih" style="margin-top:28px" onclick="cttViTog()"><h2>VI · Tắt tuyến</h2><span>tắt tuyến Shopee · TikTok Shop · tổng hợp vùng — số liệu từ trang Capacity (bản chụp mới nhất)</span><button class="ctt-colb" id="tntTatBtn">▴ Thu gọn</button></div><div id="tntTatBody" class="ctt-root"></div></div>
+      <div id="tntHot"></div>
       <div class="tnt-foot">Modify by - Pham Van Quynh - TNT Live Report</div>
     </div>
   </div>
@@ -10006,6 +10008,134 @@ function tntCapHtml() {
   return h;
 }
 function tntCapRender() { const el = document.getElementById('tntCap'); if (el) el.innerHTML = tntCapHtml(); }
+// ===== [TNT]-Report VII · Phân tích & dự báo điểm nóng (nguồn OE: sheet 300_…, mọi hàm tiền tố tntHot) =====
+// Quy tắc điểm nóng (chủ dự án chốt 04/12): xét % GTC 7 ngày gần nhất — < 50% → điểm nóng; hoặc < 70% mốc % GTC tốt nhất lịch sử → điểm nóng.
+function tntHotCfg() { return { base: 0.5, rel: 0.7, watch: 0.03, days: 3 }; }
+function tntHotSt() { TNT.hot = TNT.hot || { open: { 1: 0, 2: 0, 3: 0 }, q: '', more: 0 }; return TNT.hot; }
+function tntHotParse() {
+  const D = TNT.data, raw = D && D.hot && D.hot.rows; if (!raw || !raw.length) return null;
+  if (TNT.__hotP && TNT.__hotP.src === raw) return TNT.__hotP.v;
+  const N = (x) => tntCapN(x), dRe = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+  let hr = -1, cb = -1; raw.forEach((r, i) => { if (hr >= 0) return; (r || []).forEach((c, j) => { if (cb < 0 && /^ten buu cuc/.test(N(c))) { hr = i; cb = j; } }); });
+  if (hr < 0) return null;
+  let d0 = raw.length; for (let i = hr + 1; i < raw.length; i++) if (/^\(/.test(String((raw[i] || [])[cb] || '').trim())) { d0 = i; break; }
+  let stamp = ''; raw.slice(0, d0).forEach((r) => (r || []).forEach((c) => { if (!stamp && /^\d{1,2}\/\d{1,2}\/\d{4}\s+\d{1,2}:\d{2}/.test(String(c || '').trim())) stamp = String(c).trim(); }));
+  const h0 = Math.max(0, hr - 3), W = Math.max.apply(null, raw.slice(0, d0 + 1).map((r) => (r || []).length));
+  const lab = []; for (let j = 0; j < W; j++) { let s = ''; for (let i = h0; i < d0; i++) { const v = String((raw[i] || [])[j] || '').trim(); if (v && !dRe.test(v) && !/^\d{1,2}\/\d{1,2}\/\d{4}\s/.test(v)) s += ' ' + v; } lab.push(N(s)); }
+  const col = (re, from) => { for (let j = from || 0; j < W; j++) if (re.test(lab[j])) return j; return -1; };
+  // cột ngày: ô dd/mm/yyyy ở vùng tiêu đề, mỗi ngày 2 cột (năng suất · % GTC)
+  const dates = []; for (let i = h0; i < d0; i++) (raw[i] || []).forEach((c, j) => { const m = dRe.exec(String(c || '').trim()); if (m && j > cb) dates.push({ j: j, iso: m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') }); });
+  dates.sort((a, b) => a.iso.localeCompare(b.iso));
+  const C = { tinh: col(/^tinh$/), am: col(/^am$/), tao: col(/total tao/), cg: col(/tong don can giao/), tonBc: col(/don ton buu cuc/), ton: col(/tong ton/), a5: col(/aging > ?5 ngay/), nv: col(/so luong nv/), capG: col(/tb cap.*giao/), db: col(/dinh bien/), thieu: col(/so thieu/), ns7: col(/nang suat 7/), g7: col(/gtc 7 ngay/), ns3: col(/nang suat 3/), g3: col(/gtc 3 ngay/), nsN: col(/nang suat ngay n-1/), gN: col(/gtc ngay n-1/), clear: col(/clear/), hot: col(/diem nong/), nhom: col(/phan nhom/), best: col(/tot nhat/) };
+  const num = (r, j) => j < 0 ? null : tntCapNum(null, (r || [])[j]);
+  const rows = [];
+  for (let i = d0; i < raw.length; i++) { const r = raw[i] || [], bc = String(r[cb] || '').trim(); if (!/^\(/.test(bc)) continue;
+    const ns = [], g = [], cg = []; dates.forEach((d) => { const a = num(r, d.j), b = num(r, d.j + 1); let n = a, p = b; if (String(r[d.j] || '').indexOf('%') >= 0) { n = b; p = a; } ns.push(n); g.push(p); cg.push(n !== null && p ? n / p : null); });
+    const o = { bc: bc, tinh: String(r[C.tinh] || '').trim(), am: String(r[C.am] || '').trim(), ns: ns, g: g, cg: cg, hot: C.hot >= 0 && /canh bao|diem nong|x|co/.test(N(r[C.hot])) && !!N(r[C.hot]), nhom: C.nhom >= 0 ? String(r[C.nhom] || '').trim() : '' };
+    ['tao', 'cg', 'tonBc', 'ton', 'a5', 'nv', 'capG', 'db', 'thieu', 'ns7', 'g7', 'ns3', 'g3', 'nsN', 'gN', 'clear', 'best'].forEach((k) => { o[k === 'cg' ? 'cgN' : k] = num(r, C[k]); });
+    rows.push(o); }
+  const v = { rows: rows, dates: dates.map((d) => d.iso), stamp: stamp }; TNT.__hotP = { src: raw, v: v }; return v; }
+// Ngưỡng điểm nóng của 1 bưu cục = max(50%, 70% × mốc tốt nhất)
+function tntHotThr(r) { const c = tntHotCfg(), rel = r.best ? c.rel * r.best : 0; return rel > c.base ? { t: rel, why: '70% mốc tốt nhất ' + tntP(r.best) } : { t: c.base, why: 'ngưỡng 50%' }; }
+// Dự báo % GTC 7 ngày (cuộn) khi giữ phong độ 3 ngày gần nhất: k ngày tới mỗi ngày cần giao = TB 3 ngày, năng suất = TB 3 ngày
+function tntHotModel(r) { const n = r.ns.length, ok = (i) => r.ns[i] !== null && r.cg[i] !== null && r.cg[i] > 0;
+  const idx = []; for (let i = 0; i < n; i++) if (ok(i)) idx.push(i);
+  if (idx.length < 3) return null;
+  const l3 = idx.slice(-3), C3 = l3.reduce((a, i) => a + r.cg[i], 0) / 3, S3 = l3.reduce((a, i) => a + r.ns[i], 0) / 3, g3 = C3 ? S3 / C3 : null;
+  const lN = idx[idx.length - 1], gN = r.cg[lN] ? r.ns[lN] / r.cg[lN] : null;
+  const w = idx.slice(-7), roll = (k, g) => { const keep = w.slice(Math.min(k, w.length)); let s = 0, c = 0; keep.forEach((i) => { s += r.ns[i]; c += r.cg[i]; }); const kk = Math.min(k, 7); s += kk * C3 * g; c += kk * C3; return c ? s / c : null; };
+  const now = roll(0, g3); return { C3: C3, S3: S3, g3: g3, gN: gN, now: now, roll: roll, w: w,
+    // % GTC/ngày cần đạt trong k ngày tới để % GTC 7 ngày ≥ T
+    need: (k, T) => { const keep = w.slice(k); let s = 0, c = 0; keep.forEach((i) => { s += r.ns[i]; c += r.cg[i]; }); return (T * (c + k * C3) - s) / (k * C3); } }; }
+function tntHotDay(iso, k) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); }
+function tntHotOk(r) { const F = TNT.f; if (!tntFAny()) return true; const n = (x) => tntCapN(x).replace(/^\d+\s*-\s*/, ''), has = (a, x) => { const y = n(x); return !!y && a.some((v) => { const t = n(v); return t === y || t.indexOf(y) >= 0 || y.indexOf(t) >= 0; }); };
+  const B = tntFArr(F.bc), A = tntFArr(F.am), Ti = tntFArr(F.tinh);
+  if (B.length) return B.some((b) => tntCapN(b) === tntCapN(r.bc)); if (A.length) return has(A, r.am); return has(Ti, r.tinh); }
+function tntHotAll() { const P = tntHotParse(); if (!P) return null; const c = tntHotCfg(), last = P.dates[P.dates.length - 1];
+  const L = P.rows.filter(tntHotOk).map((r) => { const th = tntHotThr(r), m = tntHotModel(r), o = { r: r, th: th, m: m, g7: r.g7 !== null ? r.g7 : m && m.now };
+    o.below = o.g7 !== null && o.g7 < th.t;
+    o.pj = m ? [1, 2, 3].map((k) => ({ k: k, d: tntHotDay(last, k), v: m.roll(k, m.g3), vN: m.gN !== null ? m.roll(k, Math.min(m.g3, m.gN)) : null })) : [];
+    const hit = o.pj.find((p) => p.v !== null && p.v < th.t), hitN = o.pj.find((p) => p.vN !== null && p.vN < th.t);
+    const mn = o.pj.reduce((a, p) => p.v !== null && p.v < a ? p.v : a, o.g7 !== null ? o.g7 : 1);
+    o.hit = hit || null; o.hitN = hitN || null; o.gap = mn - th.t;
+    o.tier = r.hot ? 'hot' : o.below ? 'below' : hit ? 'risk' : hitN ? 'riskN' : o.gap <= c.watch ? 'watch' : 'ok';
+    if (r.hot && m) { let ex = null; for (let k = 1; k <= 14; k++) { const v = m.roll(k, m.g3); if (v !== null && v >= th.t) { ex = { k: k, d: tntHotDay(last, k), v: v }; break; } } o.exit = ex;
+      o.need3 = Math.max(0, m.need(3, th.t)); o.needNs = o.need3 * m.C3; o.addNs = o.needNs - m.S3; o.addNv = r.capG ? o.addNs / r.capG : null; }
+    return o; });
+  return { P: P, L: L, last: last }; }
+function tntHotPct(v, t) { return v === null || v === undefined ? '—' : '<b class="' + (t !== undefined ? (v < t ? 'tnt-red' : 'tnt-up2') : '') + '">' + tntP(v, 2) + '</b>'; }
+function tntHotSpark(r, t) { const g = r.g.filter((x) => x !== null); if (g.length < 2) return ''; const W = 90, H = 26, mn = Math.min(t, Math.min.apply(null, g)) - 0.03, mx = Math.max(t, Math.max.apply(null, g)) + 0.03, X = (i) => 2 + i * (W - 4) / (g.length - 1), Y = (v) => H - 2 - (v - mn) / (mx - mn) * (H - 4);
+  return '<svg width="' + W + '" height="' + H + '" style="vertical-align:middle"><line x1="0" x2="' + W + '" y1="' + Y(t).toFixed(1) + '" y2="' + Y(t).toFixed(1) + '" stroke="#C62116" stroke-dasharray="3 2" stroke-width="1"/><polyline fill="none" stroke="#2F5E9E" stroke-width="1.6" points="' + g.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ') + '"/>' + g.map((v, i) => '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="1.8" fill="' + (v < t ? '#C62116' : '#0A7A3E') + '"/>').join('') + '</svg>'; }
+function tntHotNm(o, i) { const r = o.r; return '<span class="tnt-hotnm" onmouseenter="tntHotTip(event,' + i + ')" onmousemove="tntTipMove(event)" onmouseleave="tntTipHide()"><b>' + esc(r.bc) + '</b> ⓘ</span>'; }
+function tntHotTip(ev, i) { let el = document.getElementById('tntTip'); if (!el) { el = document.createElement('div'); el.id = 'tntTip'; el.className = 'tnt-tip'; document.body.appendChild(el); }
+  const t = (window.__tntHotTips || [])[i]; if (!t) return; el.innerHTML = t; el.style.display = 'block'; tntTipMove(ev); }
+// Nội dung popup: diễn biến 8 ngày + đường dự báo
+function tntHotTipHtml(o, A) { const r = o.r, m = o.m, P = A.P, th = o.th;
+  let h = '<div class="tnt-tipt">' + esc(r.bc) + '</div><div class="tnt-tips">AM ' + esc(r.am) + ' · ' + esc(r.tinh) + '</div><div class="tnt-tipb">Ngưỡng điểm nóng: <b>' + tntP(th.t, 2) + '</b> (' + th.why + ') · % GTC 7 ngày hiện tại <b>' + tntP(o.g7, 2) + '</b>' + (r.nhom ? ' · OE xếp ' + esc(r.nhom) : '') + '</div>';
+  h += '<div class="tnt-tiph">Diễn biến từng ngày + dự báo</div><table class="tnt-hott"><tr><th>Ngày</th><th>Cần giao</th><th>Năng suất</th><th>% GTC</th></tr>' + P.dates.map((d, i) => '<tr><td>' + tntDm(d) + '</td><td>' + tntCapI(r.cg[i]) + '</td><td>' + tntCapI(r.ns[i]) + '</td><td' + (r.g[i] !== null && r.g[i] < th.t ? ' style="color:#FF8A80"' : '') + '>' + tntP(r.g[i], 2) + '</td></tr>').join('');
+  if (m) h += o.pj.map((p) => '<tr style="opacity:.8"><td>' + tntDm(p.d) + ' (dự báo)</td><td>~' + tntCapI(m.C3) + '</td><td>~' + tntCapI(m.S3) + '</td><td>% 7 ngày → ' + tntP(p.v, 2) + '</td></tr>').join('');
+  h += '</table>';
+  if (m) h += '<div class="tnt-tipb">Phong độ 3 ngày gần nhất: cần giao ~' + tntCapI(m.C3) + ' đơn/ngày, giao TC ~' + tntCapI(m.S3) + ' → <b>' + tntP(m.g3, 2) + '</b>; ngày N-1 ' + tntP(m.gN, 2) + '.' + (r.nv !== null ? ' Nhân sự TB ' + tntCapI(r.nv) + ' NV' + (r.db !== null ? ' / định biên ' + tntCapI(r.db) : '') + (r.thieu ? ' (thiếu ' + tntCapI(Math.abs(r.thieu)) + ')' : '') + '.' : '') + (r.ton !== null ? ' Tồn ' + tntCapI(r.ton) + ' đơn.' : '') + '</div>';
+  return h; }
+function tntHotInsight(A) { const L = [], c = tntHotCfg(), fmtB = (o) => '<b>' + esc(o.r.bc) + '</b> (AM ' + esc(o.r.am) + ')';
+  const hot = A.L.filter((o) => o.tier === 'hot'), below = A.L.filter((o) => o.tier === 'below'), risk = A.L.filter((o) => o.tier === 'risk' || o.tier === 'riskN'), watch = A.L.filter((o) => o.tier === 'watch');
+  L.push('OE đang gắn cờ <b class="' + (hot.length ? 'tnt-red' : 'tnt-up2') + '">' + hot.length + ' bưu cục điểm nóng</b>' + (hot.length ? ': ' + hot.map((o) => fmtB(o) + ' % GTC 7 ngày ' + tntP(o.g7, 2) + ' → ' + (o.exit ? 'dự kiến thoát <b>' + tntDm(o.exit.d) + '</b>' : '<b class="tnt-red">chưa thoát nếu giữ phong độ ' + tntP(o.m && o.m.g3, 2) + '</b>, cần ≥ <b>' + tntP(o.need3, 1) + '</b>/ngày trong 3 ngày')).join(' · ') : '') + '.');
+  if (below.length) L.push('<b class="tnt-red">' + below.length + ' bưu cục đã dưới ngưỡng</b> (OE chưa gắn cờ): ' + below.sort((a, b) => (a.g7 - a.th.t) - (b.g7 - b.th.t)).slice(0, 10).map((o) => fmtB(o) + ' ' + tntP(o.g7, 2) + ' < ' + tntP(o.th.t, 1)).join(', ') + (below.length > 10 ? ' — còn ' + (below.length - 10) + ' BC, xem bảng mục 2' : '') + '.');
+  L.push('Dự báo 2–3 ngày tới (' + tntDm(tntHotDay(A.last, 1)) + '–' + tntDm(tntHotDay(A.last, 3)) + '): <b class="' + (risk.length ? 'tnt-red' : 'tnt-up2') + '">' + risk.length + ' bưu cục có nguy cơ rơi vào điểm nóng</b>' + (risk.length ? ': ' + risk.sort((a, b) => ((a.hit || a.hitN).k - (b.hit || b.hitN).k) || (a.gap - b.gap)).slice(0, 10).map((o) => { const p = o.hit || o.hitN; return fmtB(o) + ' ' + tntP(o.g7, 2) + ' → ' + tntP(o.hit ? p.v : p.vN, 2) + ' ngày ' + tntDm(p.d) + (o.hit ? '' : ' (nếu giữ mức N-1)'); }).join(', ') : '') + '.' + (watch.length ? ' Theo dõi thêm <b>' + watch.length + '</b> BC cách ngưỡng ≤ ' + Math.round(c.watch * 100) + '%.' : ''));
+  return '<div class="tnt-insight"><b>Nhận xét nhanh</b><ul>' + L.map((x) => '<li>' + x + '</li>').join('') + '</ul></div>'; }
+function tntHotHtml() {
+  const D = TNT.data; if (!D || !D.hot) return '';
+  const head = '<div class="tnt-h" style="margin-top:28px"><h2>VII · Phân tích &amp; dự báo điểm nóng</h2><span>bưu cục đang trong điểm nóng OE — khi nào thoát · bưu cục có thể rơi vào điểm nóng trong 2–3 ngày tới — chạy theo phạm vi lọc</span></div>';
+  if (D.hot.error) return head + '<div class="tnt-warn">Chưa đọc được dữ liệu cảnh báo điểm nóng: ' + esc(D.hot.error) + '</div>';
+  const A = tntHotAll(); if (!A || !A.L.length) return head + '<div class="tnt-warn">Chưa có dữ liệu cảnh báo điểm nóng' + (tntFAny() ? ' cho phạm vi đang chọn' : '') + '.</div>';
+  const S = tntHotSt(), op = S.open, c = tntHotCfg(); const tips = []; window.__tntHotTips = tips;
+  const oh = (n, inner) => { const sh = !op[n]; return '<div class="tnt-h3 tnt-osh" onclick="tntHotTog(' + n + ')"><span class="tnt-tg">' + (sh ? '▸' : '▾') + '</span>' + inner + '<button class="tnt-colb">' + (sh ? 'Mở rộng' : 'Thu gọn') + '</button></div>' + (sh ? '' : '<div class="tnt-osb">'); }, cl = (n) => op[n] ? '</div>' : '';
+  const last = A.last, d1 = tntHotDay(last, 1);
+  let h = head + '<div class="tnt-rmd" style="margin:2px 0 6px">Số liệu OE cập nhật lúc <b>' + esc(A.P.stamp || '—') + '</b> · % GTC theo ngày ' + tntDm(A.P.dates[0]) + '–' + tntDm(last) + ' · ngưỡng điểm nóng mỗi bưu cục = % GTC 7 ngày gần nhất &lt; 50%, hoặc &lt; 70% mốc % GTC tốt nhất 6 tháng (lấy mức cao hơn).</div>';
+  h += tntHotInsight(A);
+  // 1. Đang trong điểm nóng OE
+  const H1 = A.L.filter((o) => o.tier === 'hot').sort((a, b) => a.g7 - b.g7);
+  h += oh(1, '1. Bưu cục đang trong điểm nóng OE — dự kiến khi nào thoát <span>· ' + H1.length + ' bưu cục · dự báo theo năng suất + % GTC 3 ngày gần nhất</span>');
+  if (op[1]) { h += '<div class="tnt-tw"><table class="tnt-ot"><thead><tr><th>#</th><th style="text-align:left">Tỉnh</th><th style="text-align:left">AM</th><th style="text-align:left">Bưu cục</th><th>% GTC 7 ngày<br><small>ngưỡng thoát</small></th><th>% GTC 3 ngày<br><small>N-1</small></th><th>Năng suất/ngày<br><small>7 ngày · 3 ngày</small></th><th>Cần giao/ngày<br><small>TB 3 ngày</small></th><th>Nhân sự<br><small>NV · định biên</small></th><th>Tồn<br><small>ngày clear (OE)</small></th><th>Xu hướng 8 ngày</th><th>Dự kiến thoát<br><small>giữ phong độ 3 ngày</small></th><th style="text-align:left">Để thoát trong 3 ngày cần</th></tr></thead><tbody>';
+    H1.forEach((o, i) => { const r = o.r, m = o.m; tips.push(tntHotTipHtml(o, A));
+      h += '<tr><td>' + (i + 1) + '</td><td style="text-align:left">' + esc(r.tinh) + '</td><td style="text-align:left">' + esc(r.am) + '</td><td style="text-align:left">' + tntHotNm(o, tips.length - 1) + '</td><td>' + tntHotPct(o.g7, o.th.t) + '<br><small>≥ ' + tntP(o.th.t, 1) + '</small></td><td>' + tntHotPct(m && m.g3, o.th.t) + '<br><small>' + tntP(m && m.gN, 2) + '</small></td><td>' + tntCapI(r.ns7) + '<br><small>' + tntCapI(m && m.S3) + '</small></td><td>' + tntCapI(m && m.C3) + '</td><td>' + tntCapI(r.nv) + '<br><small>' + tntCapI(r.db) + (r.thieu ? ' (thiếu ' + tntCapI(Math.abs(r.thieu)) + ')' : '') + '</small></td><td>' + tntCapI(r.ton) + '<br><small>' + (r.clear !== null ? String(r.clear.toFixed(2)).replace('.', ',') + ' ngày' : '—') + '</small></td><td>' + tntHotSpark(r, o.th.t) + '</td>' +
+        '<td>' + (!m ? '—' : o.exit ? '<b class="tnt-up2">' + tntDm(o.exit.d) + '</b><br><small>sau ' + o.exit.k + ' ngày · ' + tntP(o.exit.v, 1) + '</small>' : '<b class="tnt-red">Chưa thoát</b><br><small>phong độ ' + tntP(m.g3, 1) + ' &lt; ngưỡng</small>') + '</td>' +
+        '<td style="text-align:left">' + (!m ? '—' : '% GTC ≥ <b>' + tntP(o.need3, 1) + '</b>/ngày · giao TC ≥ <b>' + tntCapI(o.needNs) + '</b> đơn/ngày' + (o.addNs > 0 ? ' (thêm ' + tntCapI(o.addNs) + ' đơn' + (o.addNv ? ' ≈ ' + Math.ceil(o.addNv) + ' NV' : '') + ')' : '') + (o.need3 > 1 ? '<br><small class="tnt-red">không đủ trong 3 ngày — cần giảm cần giao (xử lý tồn)</small>' : '')) + '</td></tr>'; });
+    if (!H1.length) h += '<tr><td colspan="13" class="tnt-dz2">Không có bưu cục nào OE gắn cờ điểm nóng' + (tntFAny() ? ' trong phạm vi đang chọn' : '') + '.</td></tr>';
+    h += '</tbody></table></div><div class="tnt-rmd">Dự kiến thoát = ngày đầu tiên % GTC 7 ngày (cuộn) ≥ ngưỡng, khi mỗi ngày tới cần giao và giao TC giữ mức TB 3 ngày gần nhất (ngày cũ rời khỏi cửa sổ 7 ngày). ⓘ Rê chuột tên bưu cục xem diễn biến từng ngày + đường dự báo.</div>'; }
+  h += cl(1);
+  // 2. Nguy cơ rơi vào điểm nóng 2–3 ngày tới
+  const TR = { below: [0, 'Đã dưới ngưỡng', '#C62116'], risk: [1, 'Nguy cơ cao', '#E8641E'], riskN: [2, 'Nguy cơ (nếu giữ mức N-1)', '#D4A017'], watch: [3, 'Theo dõi', '#2F5E9E'] };
+  const H2 = A.L.filter((o) => TR[o.tier]).sort((a, b) => (TR[a.tier][0] - TR[b.tier][0]) || (a.gap - b.gap));
+  h += oh(2, '2. Bưu cục có thể rơi vào điểm nóng trong 2–3 ngày tới <span>· ' + H2.length + ' bưu cục · ' + tntDm(d1) + '–' + tntDm(tntHotDay(last, 3)) + ' · không tính BC OE đã gắn cờ</span>');
+  if (op[2]) { h += '<div class="tnt-tw"><table class="tnt-ot"><thead><tr><th>#</th><th style="text-align:left">Mức</th><th style="text-align:left">Tỉnh</th><th style="text-align:left">AM</th><th style="text-align:left">Bưu cục</th><th>% GTC 7 ngày<br><small>hiện tại</small></th><th>Ngưỡng<br><small>điểm nóng</small></th><th>Mốc tốt nhất<br><small>6 tháng</small></th><th>% GTC 3 ngày<br><small>N-1</small></th>' + [1, 2, 3].map((k) => '<th>Dự báo 7 ngày<br><small>đến ' + tntDm(tntHotDay(last, k)) + '</small></th>').join('') + '<th>Xu hướng 8 ngày</th><th style="text-align:left">Vì sao</th></tr></thead><tbody>';
+    H2.forEach((o, i) => { const r = o.r, m = o.m, t = TR[o.tier]; tips.push(tntHotTipHtml(o, A));
+      const why = []; if (m) { const out = o.pj.length && m.w.length >= 3 ? m.w.slice(0, 3).map((j) => r.g[j]).filter((x) => x !== null) : []; const avgOut = out.length ? out.reduce((a, x) => a + x, 0) / out.length : null;
+        if (m.g3 < o.th.t) why.push('phong độ 3 ngày ' + tntP(m.g3, 1) + ' đã dưới ngưỡng'); else if (m.gN !== null && m.gN < o.th.t) why.push('N-1 chỉ ' + tntP(m.gN, 1));
+        if (avgOut !== null && avgOut > m.g3 + 0.01) why.push('3 ngày tốt (' + tntP(avgOut, 1) + ') sắp rời cửa sổ 7 ngày');
+        if (m.C3 && r.ns7 && m.C3 > (r.ns7 / (r.g7 || 1)) * 1.08) why.push('cần giao tăng (' + tntCapI(m.C3) + '/ngày)'); }
+      if (r.thieu < 0) why.push('thiếu ' + tntCapI(Math.abs(r.thieu)) + ' NV so định biên'); if (r.ton > 0 && r.clear > 1.5) why.push('tồn ' + tntCapI(r.ton) + ' đơn, ' + String(r.clear.toFixed(1)).replace('.', ',') + ' ngày mới clear');
+      h += '<tr><td>' + (i + 1) + '</td><td style="text-align:left"><b style="color:' + t[2] + '">' + t[1] + '</b></td><td style="text-align:left">' + esc(r.tinh) + '</td><td style="text-align:left">' + esc(r.am) + '</td><td style="text-align:left">' + tntHotNm(o, tips.length - 1) + '</td><td>' + tntHotPct(o.g7, o.th.t) + '</td><td>' + tntP(o.th.t, 1) + '<br><small>' + (o.th.why === 'ngưỡng 50%' ? '50%' : '70% mốc') + '</small></td><td>' + tntP(r.best, 2) + '</td><td>' + tntHotPct(m && m.g3, o.th.t) + '<br><small>' + tntP(m && m.gN, 2) + '</small></td>' +
+        [0, 1, 2].map((k) => { const p = o.pj[k]; return '<td>' + (p ? tntHotPct(p.v, o.th.t) + (p.vN !== null && Math.abs(p.vN - p.v) > 0.001 ? '<br><small>N-1: ' + tntP(p.vN, 1) + '</small>' : '') : '—') + '</td>'; }).join('') +
+        '<td>' + tntHotSpark(r, o.th.t) + '</td><td style="text-align:left"><small>' + esc(why.join(' · ') || '—') + '</small></td></tr>'; });
+    if (!H2.length) h += '<tr><td colspan="15" class="tnt-dz2">Chưa thấy bưu cục nào có nguy cơ trong 2–3 ngày tới.</td></tr>';
+    h += '</tbody></table></div><div class="tnt-rmd">Đã dưới ngưỡng = % GTC 7 ngày hiện tại đã thấp hơn ngưỡng nhưng OE chưa gắn cờ · Nguy cơ cao = giữ phong độ 3 ngày thì % GTC 7 ngày chạm ngưỡng trong 3 ngày tới · Nguy cơ (nếu giữ mức N-1) = chỉ chạm khi các ngày tới tệ như N-1 · Theo dõi = cách ngưỡng ≤ ' + Math.round(c.watch * 100) + '%.</div>'; }
+  h += cl(2);
+  // 3. Toàn bộ bưu cục
+  const q = tntCapN(S.q); let L3 = A.L.slice().sort((a, b) => a.gap - b.gap); if (q) L3 = L3.filter((o) => tntCapN(o.r.bc + ' ' + o.r.am + ' ' + o.r.tinh).indexOf(q) >= 0);
+  h += oh(3, '3. Toàn bộ bưu cục — khoảng cách tới ngưỡng điểm nóng <span>· ' + A.L.length + ' bưu cục · xếp gần ngưỡng nhất trước</span>');
+  if (op[3]) { h += '<div style="margin:4px 0 6px"><input class="tnt-oc-in" placeholder="Tìm bưu cục / AM / tỉnh…" value="' + esc(S.q) + '" oninput="tntHotQ(this.value)" style="padding:5px 8px;border:1px solid #CDBF9C;border-radius:6px;min-width:240px"></div><div id="tntHotAllTbl">' + tntHotAllTbl(L3, A, tips) + '</div>'; }
+  h += cl(3);
+  return h; }
+function tntHotAllTbl(L3, A, tips) { tips = tips || window.__tntHotTips || []; const lab = { hot: ['Điểm nóng OE', '#C62116'], below: ['Đã dưới ngưỡng', '#C62116'], risk: ['Nguy cơ cao', '#E8641E'], riskN: ['Nguy cơ (N-1)', '#D4A017'], watch: ['Theo dõi', '#2F5E9E'], ok: ['An toàn', '#0A7A3E'] };
+  let h = '<div class="tnt-tw"><table class="tnt-ot"><thead><tr><th>#</th><th style="text-align:left">Tỉnh</th><th style="text-align:left">AM</th><th style="text-align:left">Bưu cục</th><th style="text-align:left">Nhóm OE</th><th>% GTC 7 ngày</th><th>Ngưỡng</th><th>Cách ngưỡng<br><small>thấp nhất 3 ngày tới</small></th><th>Năng suất 7 ngày</th><th>Tồn</th><th style="text-align:left">Đánh giá</th></tr></thead><tbody>';
+  L3.forEach((o, i) => { const r = o.r, t = lab[o.tier]; tips.push(tntHotTipHtml(o, A));
+    h += '<tr><td>' + (i + 1) + '</td><td style="text-align:left">' + esc(r.tinh) + '</td><td style="text-align:left">' + esc(r.am) + '</td><td style="text-align:left">' + tntHotNm(o, tips.length - 1) + '</td><td style="text-align:left"><small>' + esc(r.nhom) + '</small></td><td>' + tntHotPct(o.g7, o.th.t) + '</td><td>' + tntP(o.th.t, 1) + '</td><td><b class="' + (o.gap < 0 ? 'tnt-red' : 'tnt-up2') + '">' + (o.gap >= 0 ? '+' : '') + tntP(o.gap, 1) + '</b></td><td>' + tntCapI(r.ns7) + '</td><td>' + tntCapI(r.ton) + '</td><td style="text-align:left"><b style="color:' + t[1] + '">' + t[0] + '</b></td></tr>'; });
+  if (!L3.length) h += '<tr><td colspan="11" class="tnt-dz2">Không có dòng nào khớp.</td></tr>';
+  return h + '</tbody></table></div>'; }
+function tntHotQ(v) { tntHotSt().q = v; const A = tntHotAll(), el = document.getElementById('tntHotAllTbl'); if (!A || !el) return; const q = tntCapN(v); let L3 = A.L.slice().sort((a, b) => a.gap - b.gap); if (q) L3 = L3.filter((o) => tntCapN(o.r.bc + ' ' + o.r.am + ' ' + o.r.tinh).indexOf(q) >= 0); el.innerHTML = tntHotAllTbl(L3, A); }
+function tntHotTog(n) { const S = tntHotSt(); S.open[n] = !S.open[n]; tntHotRender(); }
+function tntHotRender() { const el = document.getElementById('tntHot'); if (el) el.innerHTML = tntHotHtml(); }
 function tntRender() {
   if (!TNT.data) return;
   tntFitInit();
@@ -10025,6 +10155,7 @@ function tntRender() {
   { const rb = document.getElementById('tntRet'); if (rb) rb.innerHTML = tntRetHtml(); }
   tntGhRender();
   tntCapRender();
+  tntHotRender();
   if (typeof cttRender === 'function') { cttRender(); if (!CTT.loaded && !CTT.loading && typeof loadCapacity === 'function' && typeof AUTH !== 'undefined' && AUTH.session) loadCapacity(); }
   tntHlRender();
   { const eb = document.getElementById('tntEv'); if (eb) eb.innerHTML = tntEvOn() ? tntEvHtml() : ''; }
@@ -10039,7 +10170,7 @@ function tntDownloadHtml() {
   const skip = { loadTntReport: 1, tntDownloadHtml: 1, tntLoadBacklog: 1 };
   const fns = Object.keys(window).filter((k) => /^tnt/.test(k) && typeof window[k] === 'function' && !skip[k]).map((k) => window[k].toString()).join('\n');
   const cvt = (o) => { const r = {}; Object.keys(o).forEach((k) => { r[k] = Array.from(o[k]); }); return r; };
-  const st = Object.assign({}, TNT, { data: null, cols: [], loading: false, EP: null, RET: null, GH: null, per: null, BL: TNT.BL ? { all: cvt(TNT.BL.all), tts: cvt(TNT.BL.tts), mask: Array.from(TNT.BL.mask), lgAll: TNT.BL.lgAll ? cvt(TNT.BL.lgAll) : null, lgTts: TNT.BL.lgTts ? cvt(TNT.BL.lgTts) : null } : null, blLoading: false, blErr: TNT.BL ? '' : 'không có trong file tải' });
+  const st = Object.assign({}, TNT, { data: null, cols: [], loading: false, EP: null, RET: null, GH: null, per: null, __hotP: null, BL: TNT.BL ? { all: cvt(TNT.BL.all), tts: cvt(TNT.BL.tts), mask: Array.from(TNT.BL.mask), lgAll: TNT.BL.lgAll ? cvt(TNT.BL.lgAll) : null, lgTts: TNT.BL.lgTts ? cvt(TNT.BL.lgTts) : null } : null, blLoading: false, blErr: TNT.BL ? '' : 'không có trong file tải' });
   const D = TNT.data.dates, last = D[D.length - 1];
   // Mục VI · Tắt tuyến: mang theo hàm ctt* + bản chụp CTT (chế độ offline: không nút kết nối, không ẩn theo ngày)
   const cskip = { loadCapacity: 1, cttConnect: 1, cttReceive: 1, cttOnMsg: 1, cttFromHash: 1, cttCopyBm: 1, cttBmFn: 1, cttBookmarklet: 1, cttAgeKey: 1 };

@@ -811,8 +811,15 @@ function tntDate(v) {
 async function handleGetTntReport(body) {
   const auth = await requireActiveUser(body.token);
   if (auth.error) return { ok: false, error: auth.error };
-  const titles = (await getSheetTitles(SHEET_ID)).filter((t) => TNT_SHEET_RE.test(t)).sort();
+  const allTitles = await getSheetTitles(SHEET_ID);
+  const titles = allTitles.filter((t) => TNT_SHEET_RE.test(t)).sort();
   if (!titles.length) return { ok: true, sheets: [], ents: [], dates: [] };
+  // Sheet cảnh báo điểm nóng (300_Canhbaodiemnong, nguồn OE) — trả NGUYÊN dòng đã định dạng, frontend dò cột theo tên (mục VII)
+  let hot = null;
+  try {
+    const hn = allTitles.find((t) => /^3\d\d_/.test(t) && /diemnong|diem_nong|canhbao/i.test(tntNorm(t).replace(/\s+/g, ''))) || allTitles.find((t) => /^300_/.test(t));
+    if (hn) hot = { rows: await getValues(SHEET_ID, "'" + hn.replace(/'/g, "''") + "'!A1:CZ2000", { valueRenderOption: 'FORMATTED_VALUE' }) };
+  } catch (e) { hot = { error: String(e && e.message || e) }; }
   const valueRanges = await batchGetValues(SHEET_ID, titles, { valueRenderOption: 'UNFORMATTED_VALUE' });
   // Sheet Capacity (200_2_Capacity_*: Ngay / Thang / Tuan / Tinh / Buucuc) — bảng tự do, trả NGUYÊN dòng (số thô + chữ đã định dạng)
   const capNames = titles.filter((t) => /capacity/i.test(t));
@@ -918,7 +925,7 @@ async function handleGetTntReport(body) {
       cocau = { sheet: '999_Cocau', n: cc.length - 1, src: src ? src.name : '', miss: Object.keys(miss).map((k) => { const o = miss[k], nd = Object.keys(o.days).length; return { bc: o.bc, am: o.am, tinh: o.tinh, first: dates[o.first], last: dates[o.last], nd: nd, avg: nd ? Math.round(o.vol / nd) : 0 }; }).sort((a, b) => (b.first || '').localeCompare(a.first || '')) };
     }
   } catch (e) { cocau = { error: String(e && e.message || e) }; }
-  return { ok: true, sheets: parsed, ents: ents, dates: dates, cocau: cocau, thoiGian: new Date().toISOString() };
+  return { ok: true, sheets: parsed, ents: ents, dates: dates, cocau: cocau, hot: hot, thoiGian: new Date().toISOString() };
 }
 
 // ====== [S]-REPORT — "Siêu báo cáo" (2026-11-04) ======
