@@ -10080,7 +10080,7 @@ function tntHotAll() { const P = tntHotParse(); if (!P) return null; const c = t
     return o; });
   return { P: P, L: L, last: last }; }
 // Nhóm cảnh báo (tự xét + dự báo theo luật chủ dự án, KHÔNG lấy nhóm của OE): lý do cụ thể từng bưu cục
-function tntHotGrp(o) { const r = o.r, rel = r.best ? 0.7 * r.best : null, why = (v) => { const a = []; if (v !== null && v < 0.5) a.push('% GTC &lt; 50%'); if (rel !== null && v !== null && v < rel) a.push('% GTC &lt; 70% lịch sử (' + tntP(rel, 1) + ')'); return a; };
+function tntHotGrp(o) { const r = o.r, rel = r.best ? 0.7 * r.best : null, why = (v) => { if (v === null) return []; if (v < 0.5) return ['% GTC 7 ngày &lt; 50%']; if (rel !== null && v < rel) return ['% GTC 7 ngày &lt; 70% tốt nhất lịch sử (' + tntP(rel, 1) + ')']; return []; }; // dính cả 2 điều kiện → chỉ ghi < 50% (chủ dự án chốt)
   const now = why(o.g7); if (now.length) return { c: '#C62116', t: 'Điểm nóng: ' + now.join(' · ') };
   if (o.hit) return { c: '#E8641E', t: 'Dự báo ' + tntDm(o.hit.d) + ': ' + why(o.hit.v).join(' · ') + ' (' + tntP(o.hit.v, 1) + ')' };
   if (o.hitN) return { c: '#B8860B', t: 'Nếu giao như N-1, ' + tntDm(o.hitN.d) + ': ' + why(o.hitN.vN).join(' · ') + ' (' + tntP(o.hitN.vN, 1) + ')' };
