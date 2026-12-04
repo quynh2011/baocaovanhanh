@@ -10074,7 +10074,7 @@ function tntHotAll() { const P = tntHotParse(); if (!P) return null; const c = t
     const hit = o.pj.find((p) => p.v !== null && p.v < th.t), hitN = o.pj.find((p) => p.vN !== null && p.vN < th.t);
     const mn = o.pj.reduce((a, p) => p.v !== null && p.v < a ? p.v : a, o.g7 !== null ? o.g7 : 1);
     o.hit = hit || null; o.hitN = hitN || null; o.gap = mn - th.t;
-    o.tier = r.hot ? 'hot' : o.below ? 'below' : hit ? 'risk' : hitN ? 'riskN' : o.gap <= c.watch ? 'watch' : 'ok';
+    o.tier = r.hot ? 'hot' : o.below ? 'below' : hit ? 'risk' : 'ok'; // chủ dự án chốt: bỏ mức "sát ngưỡng" và kịch bản "nếu như N-1"
     if (r.hot && m) { let ex = null; for (let k = 1; k <= 14; k++) { const v = m.roll(k, m.NS7); if (v !== null && v >= th.t) { ex = { k: k, d: tntHotDay(last, k), v: v }; break; } } o.exit = ex;
       o.needNs = m.needNs(3, th.t); o.addNs = o.needNs === null ? null : o.needNs - m.NS7; }
     return o; });
@@ -10083,8 +10083,6 @@ function tntHotAll() { const P = tntHotParse(); if (!P) return null; const c = t
 function tntHotGrp(o) { const r = o.r, rel = r.best ? 0.7 * r.best : null, why = (v) => { if (v === null) return []; if (v < 0.5) return ['% GTC 7 ngày &lt; 50%']; if (rel !== null && v < rel) return ['% GTC 7 ngày &lt; 70% tốt nhất lịch sử (' + tntP(rel, 1) + ')']; return []; }; // dính cả 2 điều kiện → chỉ ghi < 50% (chủ dự án chốt)
   const now = why(o.g7); if (now.length) return { c: '#C62116', t: 'Điểm nóng: ' + now.join(' · ') };
   if (o.hit) return { c: '#E8641E', t: 'Dự báo ' + tntDm(o.hit.d) + ': ' + why(o.hit.v).join(' · ') + ' (' + tntP(o.hit.v, 1) + ')' };
-  if (o.hitN) return { c: '#B8860B', t: 'Nếu giao như N-1, ' + tntDm(o.hitN.d) + ': ' + why(o.hitN.vN).join(' · ') + ' (' + tntP(o.hitN.vN, 1) + ')' };
-  if (o.tier === 'watch') return { c: '#2F5E9E', t: 'Sát ngưỡng: cách ' + tntP(o.gap, 1) + ' (ngưỡng ' + tntP(o.th.t, 1) + ')' };
   return { c: '#0A7A3E', t: 'An toàn: cách ngưỡng +' + tntP(o.gap, 1) }; }
 function tntHotGrpHtml(o) { const g = tntHotGrp(o); return '<small style="color:' + g.c + ';font-weight:700">' + g.t + '</small>'; }
 // Ô Aging: > 5 ngày (chênh so N-1, tăng = ▲ đỏ / giảm = ▼ xanh) · dòng nhỏ > 15 ngày
@@ -10105,10 +10103,10 @@ function tntHotTipHtml(o, A) { const r = o.r, m = o.m, P = A.P, th = o.th;
   if (m) h += '<div class="tnt-tipb">Năng suất TB 7 ngày <b>' + tntCapI(m.NS7) + '</b> đơn/ngày (N-1: ' + tntCapI(m.nsN) + ') · % GTC 7 ngày ' + tntP(m.now, 2) + ', N-1 ' + tntP(m.gN, 2) + '. Dự báo giữ năng suất ' + tntCapI(m.NS7) + ' đơn/ngày.</div>';
   return h; }
 function tntHotInsight(A) { const L = [], c = tntHotCfg(), fmtB = (o) => '<b>' + esc(o.r.bc) + '</b> (AM ' + esc(o.r.am) + ')';
-  const hot = A.L.filter((o) => o.tier === 'hot'), below = A.L.filter((o) => o.tier === 'below'), risk = A.L.filter((o) => o.tier === 'risk' || o.tier === 'riskN'), watch = A.L.filter((o) => o.tier === 'watch');
+  const hot = A.L.filter((o) => o.tier === 'hot'), below = A.L.filter((o) => o.tier === 'below'), risk = A.L.filter((o) => o.tier === 'risk');
   L.push('OE đang gắn cờ <b class="' + (hot.length ? 'tnt-red' : 'tnt-up2') + '">' + hot.length + ' bưu cục điểm nóng</b>' + (hot.length ? ': ' + hot.map((o) => fmtB(o) + ' % GTC 7 ngày ' + tntP(o.g7, 2) + ' → ' + (o.exit ? 'dự kiến thoát <b>' + tntDm(o.exit.d) + '</b>' : '<b class="tnt-red">chưa thoát nếu giữ năng suất tuần qua (' + tntCapI(o.m && o.m.NS7) + ' đơn/ngày)</b>' + (o.needNs !== null && o.needNs !== undefined ? ', thoát trong 3 ngày cần giao TC ≥ <b>' + tntCapI(o.needNs) + '</b> đơn/ngày' : ', 3 ngày không đủ để thoát'))).join(' · ') : '') + '.');
   if (below.length) L.push('<b class="tnt-red">' + below.length + ' bưu cục đã là điểm nóng theo luật báo cáo</b> (OE chưa gắn cờ): ' + below.sort((a, b) => (a.g7 - a.th.t) - (b.g7 - b.th.t)).slice(0, 10).map((o) => fmtB(o) + ' ' + tntP(o.g7, 2) + ' — ' + tntHotGrp(o).t.replace(/^Điểm nóng: /, '')).join(', ') + (below.length > 10 ? ' — còn ' + (below.length - 10) + ' BC, xem bảng mục 2' : '') + '.');
-  L.push('Dự báo 2–3 ngày tới (' + tntDm(tntHotDay(A.last, 1)) + '–' + tntDm(tntHotDay(A.last, 3)) + '): <b class="' + (risk.length ? 'tnt-red' : 'tnt-up2') + '">' + risk.length + ' bưu cục có nguy cơ rơi vào điểm nóng</b>' + (risk.length ? ': ' + risk.sort((a, b) => ((a.hit || a.hitN).k - (b.hit || b.hitN).k) || (a.gap - b.gap)).slice(0, 10).map((o) => { const p = o.hit || o.hitN; return fmtB(o) + ' ' + tntP(o.g7, 2) + ' → ' + tntP(o.hit ? p.v : p.vN, 2) + ' ngày ' + tntDm(p.d) + (o.hit ? '' : ' (nếu giao TC như N-1)'); }).join(', ') : '') + '.' + (watch.length ? ' Theo dõi thêm <b>' + watch.length + '</b> BC cách ngưỡng ≤ ' + Math.round(c.watch * 100) + '%.' : ''));
+  L.push('Dự báo 2–3 ngày tới (' + tntDm(tntHotDay(A.last, 1)) + '–' + tntDm(tntHotDay(A.last, 3)) + ', giữ năng suất TB 7 ngày): <b class="' + (risk.length ? 'tnt-red' : 'tnt-up2') + '">' + risk.length + ' bưu cục sẽ rơi vào điểm nóng</b>' + (risk.length ? ': ' + risk.sort((a, b) => (a.hit.k - b.hit.k) || (a.gap - b.gap)).slice(0, 10).map((o) => fmtB(o) + ' % GTC 7 ngày ' + tntP(o.g7, 2) + ' → ' + tntP(o.hit.v, 2) + ' ngày ' + tntDm(o.hit.d) + ' (' + tntHotGrp(o).t.replace(/^Dự báo [^:]*: /, '').replace(/ \([\d,]+%\)$/, '') + ')').join(', ') : '') + '.');
   return '<div class="tnt-insight"><b>Nhận xét nhanh</b><ul>' + L.map((x) => '<li>' + x + '</li>').join('') + '</ul></div>'; }
 function tntHotHtml() {
   const D = TNT.data; if (!D || !D.hot) return '';
@@ -10132,7 +10130,7 @@ function tntHotHtml() {
     h += '</tbody></table></div><div class="tnt-rmd">Cách dự báo: mỗi ngày tới giữ năng suất (đơn giao TC) TB 7 ngày qua → % GTC 7 ngày tính lại khi ngày cũ rời khỏi cửa sổ 7 ngày. Dự kiến thoát = ngày đầu tiên % GTC 7 ngày ≥ ngưỡng. ⓘ Rê chuột tên bưu cục xem diễn biến từng ngày + đường dự báo.</div>'; }
   h += cl(1);
   // 2. Nguy cơ rơi vào điểm nóng 2–3 ngày tới
-  const TR = { below: [0, 'Điểm nóng (tự xét)', '#C62116'], risk: [1, 'Nguy cơ cao', '#E8641E'], riskN: [2, 'Nguy cơ (nếu như N-1)', '#D4A017'], watch: [3, 'Theo dõi', '#2F5E9E'] };
+  const TR = { below: [0, 'Điểm nóng (tự xét)', '#C62116'], risk: [1, 'Nguy cơ 2–3 ngày tới', '#E8641E'] };
   const H2 = A.L.filter((o) => TR[o.tier]).sort((a, b) => (TR[a.tier][0] - TR[b.tier][0]) || (a.gap - b.gap));
   h += oh(2, '2. Bưu cục có thể rơi vào điểm nóng trong 2–3 ngày tới <span>· ' + H2.length + ' bưu cục · ' + tntDm(d1) + '–' + tntDm(tntHotDay(last, 3)) + ' · không tính BC OE đã gắn cờ</span>');
   if (op[2]) { h += '<div class="tnt-tw"><table class="tnt-ot"><thead><tr><th>#</th><th style="text-align:left">Nhóm cảnh báo</th><th style="text-align:left">Tỉnh</th><th style="text-align:left">AM</th><th style="text-align:left">Bưu cục</th><th>% GTC 7 ngày<br><small>hiện tại</small></th><th>Ngưỡng<br><small>điểm nóng</small></th><th>% GTC tốt nhất<br><small>lịch sử</small></th><th>Giao TC/ngày<br><small>TB 7 ngày · N-1</small></th><th>% GTC<br><small>N-1 · 3 ngày gần</small></th>' + [1, 2, 3].map((k) => '<th>Dự báo 7 ngày<br><small>đến ' + tntDm(tntHotDay(last, k)) + '</small></th>').join('') + '<th>Xu hướng 8 ngày</th><th style="text-align:left">Vì sao</th></tr></thead><tbody>';
@@ -10142,10 +10140,10 @@ function tntHotHtml() {
         if (m.nsN < m.NS7 * 0.9) why.push('năng suất N-1 chỉ ' + tntCapI(m.nsN) + ' đơn (TB tuần ' + tntCapI(m.NS7) + ')'); else if (n3 !== null && n3 < m.NS7 * 0.95) why.push('năng suất 3 ngày gần ' + tntCapI(n3) + ' < TB tuần ' + tntCapI(m.NS7));
         if (avgOut !== null && avgOut > m.now + 0.01) why.push('3 ngày % GTC tốt (' + tntP(avgOut, 1) + ') sắp rời cửa sổ 7 ngày'); }
       h += '<tr><td>' + (i + 1) + '</td><td style="text-align:left"><b style="color:' + t[2] + '">' + t[1] + '</b><br>' + tntHotGrpHtml(o) + '</td><td style="text-align:left">' + esc(r.tinh) + '</td><td style="text-align:left">' + esc(r.am) + '</td><td style="text-align:left">' + tntHotNm(o, tips.length - 1) + '</td><td>' + tntHotPct(o.g7, o.th.t) + '</td><td>' + tntP(o.th.t, 1) + '<br><small>' + (o.th.why === 'ngưỡng 50%' ? '50%' : '70% mốc') + '</small></td><td>' + tntP(r.best, 2) + '</td><td>' + tntCapI(m && m.NS7) + '<br><small>' + tntCapI(m && m.nsN) + '</small></td><td>' + tntHotPct(m && m.gN, o.th.t) + '<br><small>' + tntP(tntHotG3(r), 2) + '</small></td>' +
-        [0, 1, 2].map((k) => { const p = o.pj[k]; return '<td>' + (p ? tntHotPct(p.v, o.th.t) + (p.vN !== null && Math.abs(p.vN - p.v) > 0.001 ? '<br><small>nếu như N-1: ' + tntP(p.vN, 1) + '</small>' : '') : '—') + '</td>'; }).join('') +
+        [0, 1, 2].map((k) => { const p = o.pj[k]; return '<td>' + (p ? tntHotPct(p.v, o.th.t) + '' : '—') + '</td>'; }).join('') +
         '<td>' + tntHotSpark(r, o.th.t) + '</td><td style="text-align:left"><small>' + esc(why.join(' · ') || '—') + '</small></td></tr>'; });
     if (!H2.length) h += '<tr><td colspan="16" class="tnt-dz2">Chưa thấy bưu cục nào có nguy cơ trong 2–3 ngày tới.</td></tr>';
-    h += '</tbody></table></div><div class="tnt-rmd">Điểm nóng (tự xét) = % GTC 7 ngày hiện tại đã &lt; 50% hoặc &lt; 70% % GTC tốt nhất lịch sử nhưng OE chưa gắn cờ · Nguy cơ cao = giữ năng suất tuần qua mà % GTC 7 ngày vẫn chạm ngưỡng trong 3 ngày tới · Nguy cơ (nếu như N-1) = chỉ chạm khi các ngày tới giao TC thấp như N-1 · Theo dõi = cách ngưỡng ≤ ' + Math.round(c.watch * 100) + '%.</div>'; }
+    h += '</tbody></table></div><div class="tnt-rmd">Điểm nóng (tự xét) = % GTC 7 ngày hiện tại đã &lt; 50% hoặc &lt; 70% % GTC tốt nhất lịch sử nhưng OE chưa gắn cờ · Nguy cơ 2–3 ngày tới = giữ năng suất TB 7 ngày qua mà % GTC 7 ngày dự báo vẫn rơi xuống dưới ngưỡng trong 3 ngày tới.</div>'; }
   h += cl(2);
   // 3. Toàn bộ bưu cục
   const q = tntCapN(S.q); let L3 = A.L.slice().sort((a, b) => a.gap - b.gap); if (S.tier) L3 = L3.filter((o) => o.tier === S.tier); if (q) L3 = L3.filter((o) => tntCapN(o.r.bc + ' ' + o.r.am + ' ' + o.r.tinh).indexOf(q) >= 0);
@@ -10163,7 +10161,7 @@ function tntHotQ(v) { tntHotSt().q = v; const A = tntHotAll(), el = document.get
 function tntHotTog(n) { const S = tntHotSt(); S.open[n] = !S.open[n]; tntHotRender(); }
 function tntHotRender() { const el = document.getElementById('tntHot'); if (el) el.innerHTML = tntHotHtml(); }
 // Trạng thái cảnh báo (nhãn, màu) — dạng hàm để file tải HTML mang theo
-function tntHotTiers() { return { hot: ['Điểm nóng OE', '#C62116', '🔥'], below: ['Điểm nóng (báo cáo tự xét)', '#C62116', '⛔'], risk: ['Nguy cơ cao (2–3 ngày)', '#E8641E', '⚠️'], riskN: ['Nguy cơ nếu như N-1', '#B8860B', '⚠️'], watch: ['Theo dõi (≤ 3%)', '#2F5E9E', '👁'], ok: ['An toàn', '#0A7A3E', '✅'] }; }
+function tntHotTiers() { return { hot: ['Điểm nóng OE', '#C62116', '🔥'], below: ['Điểm nóng (báo cáo tự xét)', '#C62116', '⛔'], risk: ['Nguy cơ 2–3 ngày tới', '#E8641E', '⚠️'], ok: ['An toàn', '#0A7A3E', '✅'] }; }
 // Thanh lọc riêng mục VII: Tỉnh → AM → Bưu cục (chọn nhiều) + nút trạng thái cảnh báo (bấm = lọc danh sách mục 3)
 function tntHotBar(A) { const S = tntHotSt(), F = S.f, P = A.P, base = P.rows.filter(tntHotOk), inA = (a, v) => !a.length || a.indexOf(v) >= 0, uq = (L) => Array.from(new Set(L.filter(Boolean))).sort((a, b) => a.localeCompare(b, 'vi'));
   const oT = uq(base.map((r) => r.tinh)), oA = uq(base.filter((r) => inA(F.tinh, r.tinh)).map((r) => r.am)), oB = uq(base.filter((r) => inA(F.tinh, r.tinh) && inA(F.am, r.am)).map((r) => r.bc));
