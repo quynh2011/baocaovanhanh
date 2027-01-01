@@ -185,3 +185,5 @@ DBB 59 BC / 771 phường (Thái Nguyên, Hà Giang, Cao Bằng, Tuyên Quang, B
 | 7 | (Tuỳ chọn) Giao diện gọn tương tự cho bản Tampermonkey | Chưa làm — hỏi chủ dự án trước |
 | 9 | Bản nháp quy hoạch (gộp xã/phường, BC, AM + so sánh trước → sau) | ✅ Xong v1.7.34 (test backend 12/12 + Playwright dữ liệu giả) — chưa thử sheet/GHN thật |
 | 8 | (Tuỳ chọn) Lịch chạy nền đồng bộ không cần người mở tab (Vercel cron gọi `qhAutoSync` với quyền hệ thống) | Chưa làm — hỏi trước |
+
+- 2027-01-01 (v1.7.56): Tampermonkey gửi phiên quyhoach cho web NGAY khi phiên đổi (so hash cookie, khoá `ghn_tg_qh_sid_hash`), phiên cũ vẫn 1 lần/2 giờ. `qhSeedDrive_` đọc lại Drive ngay trước khi ghi, Drive đã có vùng thì bỏ qua (tránh ghi đè bản Tampermonkey mới hơn).

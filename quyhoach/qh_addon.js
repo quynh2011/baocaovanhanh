@@ -128,12 +128,19 @@
                 state.wardsOldRaw = m.wardsOld; state.wardsNewRaw = m.wardsNew; state.hubs = m.hubs; state.wards = m.wards;
                 state.wardCentroids = m.centroids; state.rezone = m.rezone;
                 // Drive chưa có vùng này → ghi bản đã gộp lên Drive 1 lần (Tampermonkey v1.7.28 sẽ giữ lại khi tự đồng bộ)
-                if (m.hubs.length > nHub0) { onProgress && onProgress('Đang lưu bản đồ vùng ' + r.toUpperCase() + ' lên dữ liệu chung...'); await qhSeedDrive_(r, m); }
+                if (m.hubs.length > nHub0) { onProgress && onProgress('Đang lưu bản đồ vùng ' + r.toUpperCase() + ' lên dữ liệu chung...'); await qhSeedDrive_(r, { wardsOld: wo, wardsNew: wn, hubs, wards, centroids: cen, rezone: rz }); }
             } catch (e) { console.warn('[Quy hoạch] Không ghép được dữ liệu vùng ' + r, e); }
         }
     }
-    async function qhSeedDrive_(r, m) {
+    async function qhSeedDrive_(r, ex) {
         try {
+            // Đọc LẠI Drive ngay trước khi ghi (Tampermonkey có thể vừa ghi bản mới hơn) → gộp vùng bổ sung vào bản mới nhất;
+            // Drive đã có vùng này rồi thì thôi không ghi (tránh ghi đè bưu cục mới, vd (THN) Quyết Thắng 1).
+            const fresh = await fetchBackupData_();
+            if (!fresh) return;
+            const rg = new Set((ex.hubs || []).map(h => String(h.region || '')).filter(Boolean));
+            if ((fresh.hubs || []).some(h => rg.has(String(h.region || '')))) { console.log('[Quy hoạch] Drive đã có vùng ' + r + ', không ghi.'); return; }
+            const m = regionMergeData_(fresh, ex);
             const ss = qhSession_();
             const res = await gasPost_('syncData', {
                 syncedBy: 'Web báo cáo [TNT] - Quy hoạch — gộp thêm vùng ' + r.toUpperCase() + ' (' + (ss.email || '?') + ')',

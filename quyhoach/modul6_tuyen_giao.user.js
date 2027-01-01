@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Modul 6 - Tuyến Giao (bản đồ ranh giới phường + sản lượng BC)
 // @namespace    http://tampermonkey.net/
-// @version      1.7.55
+// @version      1.7.56
 // @description  Bản đồ ranh giới xã/phường CŨ + MỚI (sau sáp nhập 2025), tô màu theo bưu cục / theo sản lượng, ranh giới lãnh thổ bưu cục, nhãn tên bật/tắt, panel thông tin cố định góc bản đồ, bấm phường MỚI xem gộp dữ liệu phường cũ, tab Theo Nhân Viên lấy sản lượng trực tiếp từ GHN (lọc ngày/bưu cục/nhân viên/nhóm khách hàng, tìm bưu cục, nút Dừng), chấm cảnh báo nhân viên nhấp nháy trên bản đồ (quá tải lấy/giao, không đủ đơn — tính trên TỔNG đơn giao cả tuyến), tự động tải trực tiếp từ quyhoachbuucuc.info có dự phòng offline, phân quyền 3 cấp ADMIN/Quản lý/Nhân viên xử lý theo bưu cục — modul HOÀN TOÀN ĐỘC LẬP, chưa gộp vào Báo cáo GTC.
 // @author       Enhanced Team
 // @match        https://nhanh.ghn.vn/lastmile*
@@ -2051,10 +2051,12 @@
     }
     async function pushQuyhoachSessionToWeb_() {
         try {
-            const KEY = 'ghn_tg_qh_sid_push';
+            // v1.7.56 — đăng nhập lại (phiên mới) thì gửi NGAY, không chờ đủ 2 giờ; phiên cũ thì tối đa 1 lần/2 giờ
+            const KEY = 'ghn_tg_qh_sid_push', HKEY = 'ghn_tg_qh_sid_hash';
             const last = Number(localStorage.getItem(KEY) || 0);
-            if (Date.now() - last < 2 * 3600 * 1000) return;
             const ck = await readQuyhoachCookie_();
+            const hash = ck.cookie ? String(Array.from(ck.cookie).reduce((h, c) => ((h * 31) + c.charCodeAt(0)) | 0, 7)) : '';
+            if (hash && hash === localStorage.getItem(HKEY) && Date.now() - last < 2 * 3600 * 1000) return;
             if (!ck.cookie) {
                 console.warn('[Tuyến Giao] Không đọc được phiên quyhoachbuucuc để gửi web báo cáo:', ck.why);
                 state.qhWebSidStatus = '⚠️ chưa gửi được phiên cho web (' + ck.why + ')';
@@ -2067,7 +2069,7 @@
                 data: JSON.stringify({ action: 'qhSaveSid', cookie: ck.cookie, by }),
                 onload: r => {
                     let j = null; try { j = JSON.parse(r.responseText); } catch (e) { /* */ }
-                    if (j && j.ok) { localStorage.setItem(KEY, String(Date.now())); state.qhWebSidStatus = '✅ đã gửi phiên cho web báo cáo tự đồng bộ'; }
+                    if (j && j.ok) { localStorage.setItem(KEY, String(Date.now())); localStorage.setItem(HKEY, hash); state.qhWebSidStatus = '✅ đã gửi phiên cho web báo cáo tự đồng bộ'; }
                     else state.qhWebSidStatus = '⚠️ web báo cáo chưa nhận phiên (' + ((j && (j.error + (j.detail ? ':' + j.detail : ''))) || ('HTTP ' + r.status)) + ')';
                     console.log('[Tuyến Giao] Gửi phiên quyhoach cho web báo cáo:', j || r.status);
                     const el = document.getElementById('ghn-tg-status-text');

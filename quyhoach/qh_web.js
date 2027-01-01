@@ -317,10 +317,12 @@
     }
     async function pushQuyhoachSessionToWeb_() {
         try {
-            const KEY = 'ghn_tg_qh_sid_push';
+            // v1.7.56 — đăng nhập lại (phiên mới) thì gửi NGAY, không chờ đủ 2 giờ; phiên cũ thì tối đa 1 lần/2 giờ
+            const KEY = 'ghn_tg_qh_sid_push', HKEY = 'ghn_tg_qh_sid_hash';
             const last = Number(localStorage.getItem(KEY) || 0);
-            if (Date.now() - last < 2 * 3600 * 1000) return;
             const ck = await readQuyhoachCookie_();
+            const hash = ck.cookie ? String(Array.from(ck.cookie).reduce((h, c) => ((h * 31) + c.charCodeAt(0)) | 0, 7)) : '';
+            if (hash && hash === localStorage.getItem(HKEY) && Date.now() - last < 2 * 3600 * 1000) return;
             if (!ck.cookie) {
                 console.warn('[Tuyến Giao] Không đọc được phiên quyhoachbuucuc để gửi web báo cáo:', ck.why);
                 state.qhWebSidStatus = '⚠️ chưa gửi được phiên cho web (' + ck.why + ')';
@@ -333,7 +335,7 @@
                 data: JSON.stringify({ action: 'qhSaveSid', cookie: ck.cookie, by }),
                 onload: r => {
                     let j = null; try { j = JSON.parse(r.responseText); } catch (e) { /* */ }
-                    if (j && j.ok) { localStorage.setItem(KEY, String(Date.now())); state.qhWebSidStatus = '✅ đã gửi phiên cho web báo cáo tự đồng bộ'; }
+                    if (j && j.ok) { localStorage.setItem(KEY, String(Date.now())); localStorage.setItem(HKEY, hash); state.qhWebSidStatus = '✅ đã gửi phiên cho web báo cáo tự đồng bộ'; }
                     else state.qhWebSidStatus = '⚠️ web báo cáo chưa nhận phiên (' + ((j && (j.error + (j.detail ? ':' + j.detail : ''))) || ('HTTP ' + r.status)) + ')';
                     console.log('[Tuyến Giao] Gửi phiên quyhoach cho web báo cáo:', j || r.status);
                     const el = document.getElementById('ghn-tg-status-text');
@@ -7669,12 +7671,19 @@
                 state.wardsOldRaw = m.wardsOld; state.wardsNewRaw = m.wardsNew; state.hubs = m.hubs; state.wards = m.wards;
                 state.wardCentroids = m.centroids; state.rezone = m.rezone;
                 // Drive chưa có vùng này → ghi bản đã gộp lên Drive 1 lần (Tampermonkey v1.7.28 sẽ giữ lại khi tự đồng bộ)
-                if (m.hubs.length > nHub0) { onProgress && onProgress('Đang lưu bản đồ vùng ' + r.toUpperCase() + ' lên dữ liệu chung...'); await qhSeedDrive_(r, m); }
+                if (m.hubs.length > nHub0) { onProgress && onProgress('Đang lưu bản đồ vùng ' + r.toUpperCase() + ' lên dữ liệu chung...'); await qhSeedDrive_(r, { wardsOld: wo, wardsNew: wn, hubs, wards, centroids: cen, rezone: rz }); }
             } catch (e) { console.warn('[Quy hoạch] Không ghép được dữ liệu vùng ' + r, e); }
         }
     }
-    async function qhSeedDrive_(r, m) {
+    async function qhSeedDrive_(r, ex) {
         try {
+            // Đọc LẠI Drive ngay trước khi ghi (Tampermonkey có thể vừa ghi bản mới hơn) → gộp vùng bổ sung vào bản mới nhất;
+            // Drive đã có vùng này rồi thì thôi không ghi (tránh ghi đè bưu cục mới, vd (THN) Quyết Thắng 1).
+            const fresh = await fetchBackupData_();
+            if (!fresh) return;
+            const rg = new Set((ex.hubs || []).map(h => String(h.region || '')).filter(Boolean));
+            if ((fresh.hubs || []).some(h => rg.has(String(h.region || '')))) { console.log('[Quy hoạch] Drive đã có vùng ' + r + ', không ghi.'); return; }
+            const m = regionMergeData_(fresh, ex);
             const ss = qhSession_();
             const res = await gasPost_('syncData', {
                 syncedBy: 'Web báo cáo [TNT] - Quy hoạch — gộp thêm vùng ' + r.toUpperCase() + ' (' + (ss.email || '?') + ')',
