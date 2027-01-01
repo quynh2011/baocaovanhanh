@@ -36,7 +36,7 @@
                       ┌──────────┴───────────────────────────────────────┴──┐
                       │ Web: bao_cao_van_hanh_live.html › iframe qhFrame    │
                       │   → quyhoach_view.html?v=13 → quyhoach/qh_web.js     │
-                      │   + file tĩnh quyhoach/data/tnt_*.json (bù vùng TNT) │
+                      │   + file tĩnh quyhoach/data/{tnt,tbb}_*.json (bù vùng)│
                       └─────────────────────────────────────────────────────┘
    Tab "Theo Nhân Viên": trình duyệt gọi THẲNG API chuyến đi GHN (fe-nhanh-api / nhanh-api, CORS *). **Từ ~24/11/2026 GHN bắt buộc chữ ký X-Sig** (X-Sig-TS/Nonce/Body/X-Sig do client của trang nhanh.ghn.vn ký) cho mọi `/api/lastmile/*` → gọi thẳng kèm Bearer bị 401. Userscript v1.7.54: `qhGhnFetch_` (dùng trong `fetchGhnProfile_`, `ghnApiPost_`) gọi thẳng trước, 401/403 thì: trên nhanh.ghn.vn → `qhViaPage_` gọi QUA client của trang (hàm export `In` / hàm có chữ X-WarehouseId trong `/nhanh-static/lastmile/<ver>/js/index.js`, nạp bằng `<script type=module>`, mượn `localStorage.CURRENT_HUB` 1 lần để đặt X-WarehouseId — học từ Modul 5 v5.13.2); trên web → `window.qhGhnBridgeCall_` (qh_addon.js): CẦU NỐI là tab nhanh.ghn.vn đã bấm nút dấu trang (bookmarklet mới gắn listener `qhGhnCall` → gọi qua client trang → trả `qhGhnResp`; `qhGhnPing/Pong` kiểm tab còn sống; web F5 thì lấy lại tab theo tên `qhGhnConnect` bằng `window.open('', name)`). Người dùng PHẢI giữ tab nhanh.ghn.vn mở và TẠO LẠI nút dấu trang (mã nút đổi).
 ```
@@ -83,7 +83,7 @@ DBB 59 BC / 771 phường (Thái Nguyên, Hà Giang, Cao Bằng, Tuyên Quang, B
 - Hàm `regionMergeData_(live, old)` trong userscript (v1.7.28): vùng nào có trong `live` thì **thay toàn bộ** dữ liệu vùng đó; vùng khác lấy từ `old` **giữ nguyên**. Áp cho hubs, wards, wardsOld, wardsNew, centroids, rezone.
 - MỌI đường ghi Drive đều phải đi qua hàm này: Tampermonkey tự tải (`tryLiveSync_` → `fetchBackupData_` → gộp → hiển thị + POST), tab Đồng bộ dán tay của Tampermonkey, web (`qhSeedDrive_`), máy chủ (`handleQhAutoSync` dùng `api/_qhMerge.js`).
 - ⚠️ Ai còn chạy Tampermonkey **< v1.7.28** sẽ ghi đè Drive còn 1 vùng. Bắt mọi người dùng bản mới.
-- Web khi tải: `qhMergeExtra_` (danh sách `QH_EXTRA_REGIONS=['tnt']`) bù vùng TNT từ file tĩnh nếu Drive thiếu; Drive chưa có TNT → `qhSeedDrive_` ghi bản gộp lên Drive 1 lần (được `await` trước tự đồng bộ để không ghi chồng).
+- Web khi tải: `qhMergeExtra_` (danh sách `QH_EXTRA_REGIONS=['tnt','tbb']`) bù vùng TNT, TBB từ file tĩnh nếu Drive thiếu; Drive chưa có vùng đó → `qhSeedDrive_` ghi bản gộp lên Drive 1 lần (được `await` trước tự đồng bộ để không ghi chồng).
 - **Thêm vùng mới**: cách 1 — dán 6 file vào tab "Đồng Bộ Dữ Liệu" của Tampermonkey (tự gộp); cách 2 — thêm `quyhoach/data/<vùng>_*.json` + tên vào `QH_EXTRA_REGIONS` rồi build.
 
 ## 6. Tự đồng bộ của web (máy chủ)

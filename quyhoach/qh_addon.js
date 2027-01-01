@@ -106,7 +106,7 @@
     // ===== Ghép dữ liệu bản đồ các vùng bổ sung (file tĩnh trong quyhoach/data, tải 1 lần) =====
     // Mỗi vùng 6 file giống quyhoachbuucuc.info: wards_old (ranh giới phường cũ), wards_new (ranh giới mới),
     // hubs, wards, centroids, rezone. Mã nào đã có trong dữ liệu chính thì giữ bản chính.
-    const QH_EXTRA_REGIONS = ['tnt'];
+    const QH_EXTRA_REGIONS = ['tnt', 'tbb'];
     async function qhMergeExtra_(onProgress) {
         const get = async (r, k) => {
             const res = await fetch('quyhoach/data/' + r + '_' + k + '.json?v=1');
